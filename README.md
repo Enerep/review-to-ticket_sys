@@ -1,6 +1,9 @@
 # review-to-ticket_sys
 Lightweight review-to-ticket system for restaurants.
 
+## Project Map
+- See `PROJECT_STRUCTURE.md` for the current folder layout, backend architecture, endpoint list, and test flow.
+
 ## ServiceLoop
 Lightweight review-to-ticket system for restaurants.
 Respond fast. Fix root causes. Prevent repeat 1-stars.
