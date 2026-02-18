@@ -88,12 +88,6 @@ This is the real value.
 Keep it small.
 
 
-### Monetization
-	-	$49-79 / location / month
-	-	Restaurants only
-	-	Later: agency tier
-
-
 ### Tech Stack (Simple)
 
 Frontend:
@@ -111,6 +105,21 @@ AI:
 Hosting:
 	-	Vercel + Railway / Render
 
+### Local Development Setup
+#### Backend (Python + FastAPI)
+```bash 
+cd backend
+python -m venv .venv
+source .venv/bin/activate   # Mac/Linux
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+#### Frontend (Next.js)
+```bash 
+cd frontend
+npm install
+npm run dev
+```
 
 ##  Phase 2 (After Paying Users)
 	-	AI reply drafts (brand tone)
