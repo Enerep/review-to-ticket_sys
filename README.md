@@ -18,6 +18,39 @@ Focus:
 	-	Track recurring issues
 	-	Improve ops, not just replies
 
+## Local Development Setup
+#### Backend (Python + FastAPI)
+```bash 
+cd backend
+python -m venv .venv
+source .venv/bin/activate   # Mac/Linux
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+#### Frontend (Next.js)
+```bash 
+cd frontend
+npm install
+npm run dev
+```
+
+## Tech Stack (Simple)
+
+Frontend:
+	-	Next.js / React
+
+Backend:
+	-	FastAPI or Flask
+
+Database:
+	-	Postgres
+
+AI:
+	-	Sentiment + draft responses (Phase 2)
+
+Hosting:
+	-	Vercel + Railway / Render
+
 ## Core MVP (Phase 1)
 
 1. Review Sync
@@ -87,39 +120,6 @@ This is the real value.
 
 Keep it small.
 
-
-### Tech Stack (Simple)
-
-Frontend:
-	-	Next.js / React
-
-Backend:
-	-	FastAPI or Flask
-
-Database:
-	-	Postgres
-
-AI:
-	-	Sentiment + draft responses (Phase 2)
-
-Hosting:
-	-	Vercel + Railway / Render
-
-### Local Development Setup
-#### Backend (Python + FastAPI)
-```bash 
-cd backend
-python -m venv .venv
-source .venv/bin/activate   # Mac/Linux
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
-#### Frontend (Next.js)
-```bash 
-cd frontend
-npm install
-npm run dev
-```
 
 ##  Phase 2 (After Paying Users)
 	-	AI reply drafts (brand tone)
