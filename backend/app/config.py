@@ -1,0 +1,37 @@
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    database_url: str
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    @property
+    def sqlalchemy_database_url(self) -> str:
+        url = self.database_url
+
+        # Convert common Postgres URL formats to asyncpg driver URLs.
+        if url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        elif url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql+asyncpg://", 1)
+
+        # asyncpg doesn't accept "sslmode", so map it to "ssl".
+        parts = urlsplit(url)
+        params = dict(parse_qsl(parts.query, keep_blank_values=True))
+        sslmode = params.pop("sslmode", None)
+        if sslmode and "ssl" not in params:
+            params["ssl"] = "require" if sslmode == "require" else sslmode
+        params.pop("channel_binding", None)
+
+        query = urlencode(params)
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
+
+
+settings = Settings()
