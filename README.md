@@ -43,7 +43,7 @@ Backend:
 	-	FastAPI or Flask
 
 Database:
-	-	Postgres
+	-	Postgres (Using Neon)
 
 AI:
 	-	Sentiment + draft responses (Phase 2)
