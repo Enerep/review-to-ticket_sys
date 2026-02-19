@@ -1,13 +1,13 @@
 # Project Structure
 
-This file is the quick context map for this repo.
+Quick context map for future sessions.
 
-## Current Scope
+## Scope (Current)
 
 - Product: ServiceLoop (restaurants only)
 - Backend: FastAPI + SQLAlchemy async + Neon Postgres
-- Frontend: placeholder Next.js app (not wired to API yet)
-- Auth: not implemented (intentional for MVP)
+- Frontend: Next.js single-page ticket dashboard
+- Auth: not implemented (intentional for Phase 1)
 
 ## Repository Layout
 
@@ -20,68 +20,59 @@ review-to-ticket_sys/
 │   ├── requirements.txt
 │   ├── main.py
 │   └── app/
-│       ├── __init__.py
 │       ├── config.py
 │       ├── database.py
 │       ├── main.py
 │       ├── models.py
 │       └── schemas.py
 └── frontend/
+    ├── package.json
+    └── app/
+        ├── layout.js
+        ├── page.js
+        └── globals.css
 ```
 
-## Backend Responsibilities
+## Backend Notes
 
-- `backend/app/config.py`
-  - Loads `DATABASE_URL` from `.env`
-  - Normalizes Postgres URL for `asyncpg`
-- `backend/app/database.py`
-  - Async SQLAlchemy engine and session dependency
-- `backend/app/models.py`
-  - ORM mappings for existing tables:
-    - `restaurants`
-    - `reviews`
-    - `tickets`
-- `backend/app/schemas.py`
-  - Pydantic request/response models
-- `backend/app/main.py`
-  - API routes and business logic (review -> ticket creation)
-- `backend/main.py`
-  - Uvicorn entrypoint (`main:app`)
+- `backend/app/config.py`: loads `DATABASE_URL`, converts for asyncpg, strips unsupported query params.
+- `backend/app/main.py`: API routes + CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
+- Urgency logic: `1-2 => critical`, `3 => medium`, `4-5 => low`.
+- SLA defaults: critical `+24h`, medium `+48h`, low `+72h`.
 
-## Implemented API Endpoints
+## API Contract (In Use by UI)
 
 - `GET /health`
 - `POST /restaurants`
-- `POST /reviews`
-  - Sets urgency (`1-2 critical`, `3 medium`, `4-5 low`)
-  - Auto-creates a ticket with SLA deadline
-- `GET /tickets`
-- `PATCH /tickets/{ticket_id}/assign`
-- `PATCH /tickets/{ticket_id}/status`
+- `POST /reviews` (auto-creates ticket)
+- `GET /tickets` returns:
+  - `id`, `review_id`, `rating`, `review_text`, `urgency`, `status`, `assigned_to`
+- `PATCH /tickets/{ticket_id}/assign` body: `{ "assigned_to": "Name" }`
+- `PATCH /tickets/{ticket_id}/status` body: `{ "status": "resolved|open|..." }`
 
-## Data Flow (MVP)
+## Frontend Notes
 
-1. Restaurant is created via `POST /restaurants`.
-2. Review is created via `POST /reviews`.
-3. Backend computes urgency from rating.
-4. Backend inserts a ticket linked to that review.
-5. Tickets are listed/updated from ticket endpoints.
+- Dashboard in `frontend/app/page.js`.
+- Reads API base URL from `NEXT_PUBLIC_API_BASE_URL` (defaults to `http://127.0.0.1:8000`).
+- Table actions:
+  - Assign -> `/tickets/{id}/assign`
+  - Mark Resolved -> `/tickets/{id}/status`
 
-## Local Run
+## Run
+
+Backend:
 
 ```bash
 cd backend
-python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-Open Swagger UI: `http://127.0.0.1:8000/docs`
+Frontend:
 
-## Quick Manual Test Order
-
-1. `POST /restaurants` with `{ "name": "Demo Diner" }`
-2. `POST /reviews` with created `restaurant_id`, e.g. rating `1`
-3. `GET /tickets` and verify auto-created ticket
-4. `PATCH /tickets/{id}/status` (e.g. `"in_progress"`)
+```bash
+cd frontend
+cp .env.local.example .env.local
+npm install
+npm run dev
+```
