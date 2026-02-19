@@ -39,10 +39,13 @@ review-to-ticket_sys/
 - Also loads auth/apify env keys (`JWT_*`, `APIFY_*`).
 - `backend/app/main.py`: API routes + CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
 - Password hashing: PBKDF2-SHA256 for new users, with legacy bcrypt verify fallback.
+- In-memory per-IP rate limiting middleware enabled (`429` when exceeded).
 - `backend/sql/001_schema_bootstrap.sql`: full schema bootstrap for `restaurants`, `reviews`, `tickets`, and `users` (idempotent with `IF NOT EXISTS`).
 - `backend/sql/002_users_restaurant_nullable.sql`: migration for existing DBs so users can register before attaching a restaurant.
 - Urgency logic: `1-2 => critical`, `3 => medium`, `4-5 => low`.
 - SLA defaults: critical `+24h`, medium `+48h`, low `+72h`.
+- Rate limit defaults: `120 requests / 60 seconds` per IP (configurable via env).
+- `POST /reviews/sync` also has a dedicated cooldown limit: once per `20 seconds` per IP (configurable via env).
 
 ## API Contract (In Use by UI)
 

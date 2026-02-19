@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24
     apify_api_token: str = ""
     apify_actor_id: str = "Xb8osYTtOjlsgI6k9"
+    rate_limit_max_requests: int = 120
+    rate_limit_window_seconds: int = 60
+    sync_reviews_cooldown_seconds: int = 20
 
     model_config = SettingsConfigDict(
         env_file=".env",

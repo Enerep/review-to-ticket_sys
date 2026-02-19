@@ -2,12 +2,15 @@ import base64
 import hashlib
 import hmac
 import secrets
+from collections import defaultdict, deque
 from datetime import datetime, timedelta
+from time import monotonic
 from typing import Any
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from sqlalchemy import select
@@ -36,6 +39,12 @@ from app.schemas import (
 
 app = FastAPI(title="ServiceLoop API", version="0.1.0")
 security = HTTPBearer()
+request_windows: dict[str, deque[float]] = defaultdict(deque)
+sync_last_requests: dict[str, float] = {}
+allowed_origins = {
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+}
 
 try:
     from passlib.context import CryptContext
@@ -54,6 +63,77 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    if request.url.path == "/health" or request.method.upper() == "OPTIONS":
+        return await call_next(request)
+
+    limit = settings.rate_limit_max_requests
+    window = settings.rate_limit_window_seconds
+    client_id = request.client.host if request.client else "unknown"
+    now = monotonic()
+    request_origin = request.headers.get("origin", "")
+
+    def with_cors(response: JSONResponse) -> JSONResponse:
+        if request_origin in allowed_origins:
+            response.headers["Access-Control-Allow-Origin"] = request_origin
+            response.headers["Access-Control-Allow-Credentials"] = "true"
+            response.headers["Vary"] = "Origin"
+        return response
+
+    if request.url.path == "/reviews/sync" and request.method.upper() == "POST":
+        cooldown = settings.sync_reviews_cooldown_seconds
+        last_called = sync_last_requests.get(client_id)
+        if last_called is not None:
+            elapsed = now - last_called
+            if elapsed < cooldown:
+                retry_after = max(1, int(cooldown - elapsed))
+                return with_cors(
+                    JSONResponse(
+                        status_code=429,
+                        content={
+                            "detail": f"Sync can be triggered once every {cooldown} seconds."
+                        },
+                        headers={
+                            "Retry-After": str(retry_after),
+                            "X-Sync-Cooldown": str(cooldown),
+                        },
+                    )
+                )
+        sync_last_requests[client_id] = now
+
+    bucket = request_windows[client_id]
+    cutoff = now - window
+
+    while bucket and bucket[0] <= cutoff:
+        bucket.popleft()
+
+    if len(bucket) >= limit:
+        reset_seconds = int(window - (now - bucket[0])) if bucket else window
+        return with_cors(
+            JSONResponse(
+                status_code=429,
+                content={"detail": "Rate limit exceeded"},
+                headers={
+                    "Retry-After": str(max(1, reset_seconds)),
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(max(1, reset_seconds)),
+                },
+            )
+        )
+
+    bucket.append(now)
+    response = await call_next(request)
+
+    remaining = max(0, limit - len(bucket))
+    reset_seconds = int(window - (now - bucket[0])) if bucket else window
+    response.headers["X-RateLimit-Limit"] = str(limit)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    response.headers["X-RateLimit-Reset"] = str(max(1, reset_seconds))
+    return response
 
 
 def get_urgency_level(rating: int) -> str:
