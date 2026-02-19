@@ -7,7 +7,7 @@ Quick context map for future sessions.
 - Product: ServiceLoop (restaurants only)
 - Backend: FastAPI + SQLAlchemy async + Neon Postgres
 - Frontend: Next.js single-page ticket dashboard
-- Auth: email/password + JWT (restaurant-scoped access)
+- Auth: email/password + JWT (register first, then attach 1 restaurant)
 
 ## Repository Layout
 
@@ -40,15 +40,17 @@ review-to-ticket_sys/
 - `backend/app/main.py`: API routes + CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
 - Password hashing: PBKDF2-SHA256 for new users, with legacy bcrypt verify fallback.
 - `backend/sql/001_schema_bootstrap.sql`: full schema bootstrap for `restaurants`, `reviews`, `tickets`, and `users` (idempotent with `IF NOT EXISTS`).
+- `backend/sql/002_users_restaurant_nullable.sql`: migration for existing DBs so users can register before attaching a restaurant.
 - Urgency logic: `1-2 => critical`, `3 => medium`, `4-5 => low`.
 - SLA defaults: critical `+24h`, medium `+48h`, low `+72h`.
 
 ## API Contract (In Use by UI)
 
 - `GET /health`
-- `POST /auth/register` body: `{ "email", "password", "restaurant_id" }`
+- `POST /auth/register` body: `{ "email", "password" }`
 - `POST /auth/login` body: `{ "email", "password" }`
 - `GET /auth/me` (Bearer token)
+- `POST /me/restaurant` body: `{ "name", "google_place_id?" }` (only one for now; second attempt returns 409)
 - `POST /restaurants`
 - `POST /reviews` (Bearer token, auto-creates ticket for current user's restaurant)
 - `POST /reviews/sync` (Bearer token) body: `{ "google_maps_url?" , "max_reviews": 5 }`

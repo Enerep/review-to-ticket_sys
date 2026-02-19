@@ -16,7 +16,8 @@ export default function DashboardPage() {
   const [syncMessage, setSyncMessage] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [restaurantId, setRestaurantId] = useState("");
+  const [restaurantName, setRestaurantName] = useState("");
+  const [restaurantGooglePlaceId, setRestaurantGooglePlaceId] = useState("");
   const [syncUrl, setSyncUrl] = useState("");
 
   const sortedTickets = useMemo(
@@ -95,7 +96,6 @@ export default function DashboardPage() {
         body: JSON.stringify({
           email,
           password,
-          restaurant_id: Number(restaurantId),
         }),
       });
       if (!response.ok) {
@@ -142,6 +142,29 @@ export default function DashboardPage() {
     setUser(null);
     setTickets([]);
     setError("");
+  }
+
+  async function createMyRestaurant(e) {
+    e.preventDefault();
+    if (!token) return;
+    setLoading(true);
+    setError("");
+    try {
+      await fetchWithAuth("/me/restaurant", token, {
+        method: "POST",
+        body: JSON.stringify({
+          name: restaurantName,
+          google_place_id: restaurantGooglePlaceId || null,
+        }),
+      });
+      const me = await fetchWithAuth("/auth/me", token);
+      setUser(me);
+      await loadTickets();
+    } catch (err) {
+      setError(err.message || "Failed to create restaurant");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function assignTicket(ticketId) {
@@ -211,7 +234,7 @@ export default function DashboardPage() {
       <main className="container">
         <section className="authCard">
           <h1>ServiceLoop Login</h1>
-          <p className="muted">Login or create an account for one restaurant.</p>
+          <p className="muted">Login or create an account, then add one restaurant.</p>
           {error && <p className="error">{error}</p>}
           <form className="authForm" onSubmit={login}>
             <input
@@ -239,17 +262,46 @@ export default function DashboardPage() {
           <hr />
 
           <form className="authForm" onSubmit={register}>
-            <input
-              type="number"
-              placeholder="Restaurant ID (e.g. 1)"
-              value={restaurantId}
-              onChange={(e) => setRestaurantId(e.target.value)}
-              required
-              min={1}
-            />
             <div className="actions">
               <button type="submit" disabled={loading}>
                 {loading ? "Loading..." : "Register + Login"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
+  if (user.restaurant_id == null) {
+    return (
+      <main className="container">
+        <section className="authCard">
+          <h1>Add Your Restaurant</h1>
+          <p className="muted">
+            Your account is ready. Add one restaurant to continue.
+          </p>
+          {error && <p className="error">{error}</p>}
+          <form className="authForm" onSubmit={createMyRestaurant}>
+            <input
+              type="text"
+              placeholder="Restaurant name"
+              value={restaurantName}
+              onChange={(e) => setRestaurantName(e.target.value)}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Google Maps URL (optional)"
+              value={restaurantGooglePlaceId}
+              onChange={(e) => setRestaurantGooglePlaceId(e.target.value)}
+            />
+            <div className="actions">
+              <button type="submit" disabled={loading}>
+                {loading ? "Saving..." : "Save Restaurant"}
+              </button>
+              <button type="button" onClick={logout}>
+                Logout
               </button>
             </div>
           </form>

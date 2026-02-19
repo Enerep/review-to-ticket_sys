@@ -21,6 +21,7 @@ from app.schemas import (
     AuthRegisterRequest,
     AuthTokenResponse,
     CurrentUserOut,
+    RestaurantAttachRequest,
     RestaurantCreate,
     RestaurantOut,
     ReviewCreate,
@@ -183,14 +184,10 @@ async def register(
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    restaurant = await db.get(Restaurant, payload.restaurant_id)
-    if restaurant is None:
-        raise HTTPException(status_code=404, detail="Restaurant not found")
-
     user = User(
         email=payload.email.lower(),
         password_hash=hash_password(payload.password),
-        restaurant_id=payload.restaurant_id,
+        restaurant_id=None,
     )
     db.add(user)
     await db.commit()
@@ -219,6 +216,27 @@ async def get_me(current_user: User = Depends(get_current_user)) -> CurrentUserO
     )
 
 
+@app.post("/me/restaurant", response_model=RestaurantOut, status_code=status.HTTP_201_CREATED)
+async def create_my_restaurant(
+    payload: RestaurantAttachRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> RestaurantOut:
+    if current_user.restaurant_id is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Only one restaurant is supported for now. Multi-location support will be added later.",
+        )
+
+    restaurant = Restaurant(name=payload.name, google_place_id=payload.google_place_id)
+    db.add(restaurant)
+    await db.flush()
+    current_user.restaurant_id = restaurant.id
+    await db.commit()
+    await db.refresh(restaurant)
+    return restaurant
+
+
 @app.post("/restaurants", response_model=RestaurantOut, status_code=status.HTTP_201_CREATED)
 async def create_restaurant(
     payload: RestaurantCreate,
@@ -237,6 +255,9 @@ async def create_review(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ReviewCreateResponse:
+    if current_user.restaurant_id is None:
+        raise HTTPException(status_code=400, detail="Please add your restaurant first.")
+
     review, ticket = await create_review_and_ticket(
         db=db,
         restaurant_id=current_user.restaurant_id,
@@ -258,6 +279,9 @@ async def list_tickets(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> list[TicketListItem]:
+    if current_user.restaurant_id is None:
+        return []
+
     result = await db.execute(
         select(Ticket, Review)
         .join(Review, Review.id == Ticket.review_id)
@@ -308,6 +332,9 @@ async def sync_reviews(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ReviewSyncResponse:
+    if current_user.restaurant_id is None:
+        raise HTTPException(status_code=400, detail="Please add your restaurant first.")
+
     if not settings.apify_api_token:
         raise HTTPException(status_code=500, detail="APIFY_API_TOKEN is not configured")
 

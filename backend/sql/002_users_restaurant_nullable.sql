@@ -1,0 +1,3 @@
+ALTER TABLE users
+ALTER COLUMN restaurant_id DROP NOT NULL;
+

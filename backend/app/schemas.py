@@ -71,7 +71,6 @@ class TicketAssignUpdate(BaseModel):
 class AuthRegisterRequest(BaseModel):
     email: str
     password: str = Field(min_length=8)
-    restaurant_id: int
 
 
 class AuthLoginRequest(BaseModel):
@@ -87,7 +86,12 @@ class AuthTokenResponse(BaseModel):
 class CurrentUserOut(BaseModel):
     id: int
     email: str
-    restaurant_id: int
+    restaurant_id: int | None
+
+
+class RestaurantAttachRequest(BaseModel):
+    name: str = Field(min_length=1)
+    google_place_id: str | None = None
 
 
 class ReviewSyncRequest(BaseModel):

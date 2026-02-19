@@ -27,6 +27,6 @@ CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  restaurant_id INT NOT NULL REFERENCES restaurants(id),
+  restaurant_id INT REFERENCES restaurants(id),
   created_at TIMESTAMP DEFAULT NOW()
 );
