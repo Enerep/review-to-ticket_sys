@@ -22,7 +22,6 @@ from app.schemas import (
     AuthTokenResponse,
     CurrentUserOut,
     RestaurantAttachRequest,
-    RestaurantCreate,
     RestaurantOut,
     ReviewCreate,
     ReviewCreateResponse,
@@ -232,18 +231,6 @@ async def create_my_restaurant(
     db.add(restaurant)
     await db.flush()
     current_user.restaurant_id = restaurant.id
-    await db.commit()
-    await db.refresh(restaurant)
-    return restaurant
-
-
-@app.post("/restaurants", response_model=RestaurantOut, status_code=status.HTTP_201_CREATED)
-async def create_restaurant(
-    payload: RestaurantCreate,
-    db: AsyncSession = Depends(get_db),
-) -> RestaurantOut:
-    restaurant = Restaurant(name=payload.name, google_place_id=payload.google_place_id)
-    db.add(restaurant)
     await db.commit()
     await db.refresh(restaurant)
     return restaurant

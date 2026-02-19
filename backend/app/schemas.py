@@ -3,11 +3,6 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 
-class RestaurantCreate(BaseModel):
-    name: str = Field(min_length=1)
-    google_place_id: str | None = None
-
-
 class RestaurantOut(BaseModel):
     id: int
     name: str

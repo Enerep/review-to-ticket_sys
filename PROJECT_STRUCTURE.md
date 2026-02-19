@@ -51,7 +51,6 @@ review-to-ticket_sys/
 - `POST /auth/login` body: `{ "email", "password" }`
 - `GET /auth/me` (Bearer token)
 - `POST /me/restaurant` body: `{ "name", "google_place_id?" }` (only one for now; second attempt returns 409)
-- `POST /restaurants`
 - `POST /reviews` (Bearer token, auto-creates ticket for current user's restaurant)
 - `POST /reviews/sync` (Bearer token) body: `{ "google_maps_url?" , "max_reviews": 5 }`
   - Uses Apify Google Maps Reviews actor
