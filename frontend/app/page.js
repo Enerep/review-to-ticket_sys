@@ -233,7 +233,8 @@ export default function DashboardPage() {
     return (
       <main className="container">
         <section className="authCard">
-          <h1>ServiceLoop Login</h1>
+          <p className="eyebrow">ServiceLoop</p>
+          <h1>Ops Dashboard Login</h1>
           <p className="muted">Login or create an account, then add one restaurant.</p>
           {error && <p className="error">{error}</p>}
           <form className="authForm" onSubmit={login}>
@@ -253,7 +254,7 @@ export default function DashboardPage() {
               minLength={8}
             />
             <div className="actions">
-              <button type="submit" disabled={loading}>
+              <button className="btnPrimary" type="submit" disabled={loading}>
                 {loading ? "Loading..." : "Login"}
               </button>
             </div>
@@ -263,7 +264,7 @@ export default function DashboardPage() {
 
           <form className="authForm" onSubmit={register}>
             <div className="actions">
-              <button type="submit" disabled={loading}>
+              <button className="btnGhost" type="submit" disabled={loading}>
                 {loading ? "Loading..." : "Register + Login"}
               </button>
             </div>
@@ -277,6 +278,7 @@ export default function DashboardPage() {
     return (
       <main className="container">
         <section className="authCard">
+          <p className="eyebrow">Onboarding</p>
           <h1>Add Your Restaurant</h1>
           <p className="muted">
             Your account is ready. Add one restaurant to continue.
@@ -297,10 +299,10 @@ export default function DashboardPage() {
               onChange={(e) => setRestaurantGooglePlaceId(e.target.value)}
             />
             <div className="actions">
-              <button type="submit" disabled={loading}>
+              <button className="btnPrimary" type="submit" disabled={loading}>
                 {loading ? "Saving..." : "Save Restaurant"}
               </button>
-              <button type="button" onClick={logout}>
+              <button className="btnGhost" type="button" onClick={logout}>
                 Logout
               </button>
             </div>
@@ -312,25 +314,32 @@ export default function DashboardPage() {
 
   return (
     <main className="container">
-      <section className="header">
+      <section className="header glassPanel">
         <div>
+          <p className="eyebrow">Dashboard</p>
           <h1>ServiceLoop Tickets</h1>
           <p className="muted">
             {user.email} | Restaurant #{user.restaurant_id}
           </p>
         </div>
-        <div className="actions">
-          <button onClick={syncReviews} disabled={syncing || loading}>
+        <div className="actions headerActions">
+          <button
+            className="btnPrimary"
+            onClick={syncReviews}
+            disabled={syncing || loading}
+          >
             {syncing ? "Syncing..." : "Sync Reviews"}
           </button>
-          <button onClick={() => loadTickets()} disabled={loading}>
+          <button className="btnGhost" onClick={() => loadTickets()} disabled={loading}>
             {loading ? "Loading..." : "Refresh"}
           </button>
-          <button onClick={logout}>Logout</button>
+          <button className="btnGhost" onClick={logout}>
+            Logout
+          </button>
         </div>
       </section>
 
-      <section className="syncRow">
+      <section className="syncRow glassPanel">
         <input
           type="text"
           placeholder="Google Maps place URL (optional if saved in DB)"
@@ -342,7 +351,26 @@ export default function DashboardPage() {
       {error && <p className="error">{error}</p>}
       {syncMessage && <p className="success">{syncMessage}</p>}
 
-      <div className="tableWrap">
+      <section className="statsRow">
+        <article className="statCard">
+          <p className="statLabel">Total Tickets</p>
+          <p className="statValue">{sortedTickets.length}</p>
+        </article>
+        <article className="statCard">
+          <p className="statLabel">Critical</p>
+          <p className="statValue">
+            {sortedTickets.filter((t) => t.urgency === "critical").length}
+          </p>
+        </article>
+        <article className="statCard">
+          <p className="statLabel">Resolved</p>
+          <p className="statValue">
+            {sortedTickets.filter((t) => t.status === "resolved").length}
+          </p>
+        </article>
+      </section>
+
+      <div className="tableWrap glassPanel">
         <table>
           <thead>
             <tr>
@@ -361,8 +389,8 @@ export default function DashboardPage() {
                 <td colSpan="7">No tickets yet for your restaurant.</td>
               </tr>
             )}
-            {sortedTickets.map((ticket) => (
-              <tr key={ticket.id}>
+            {sortedTickets.map((ticket, idx) => (
+              <tr key={ticket.id} style={{ animationDelay: `${idx * 35}ms` }}>
                 <td>{ticket.id}</td>
                 <td>{ticket.rating}</td>
                 <td>{ticket.review_text || "-"}</td>
@@ -376,12 +404,14 @@ export default function DashboardPage() {
                 <td>
                   <div className="actions">
                     <button
+                      className="btnGhost"
                       onClick={() => assignTicket(ticket.id)}
                       disabled={busyTicketId === ticket.id}
                     >
                       Assign
                     </button>
                     <button
+                      className="btnPrimary"
                       onClick={() => markResolved(ticket.id)}
                       disabled={busyTicketId === ticket.id || ticket.status === "resolved"}
                     >
