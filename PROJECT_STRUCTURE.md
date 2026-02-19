@@ -36,6 +36,7 @@ review-to-ticket_sys/
 ## Backend Notes
 
 - `backend/app/config.py`: loads `DATABASE_URL`, converts for asyncpg, strips unsupported query params.
+- Also loads auth/apify env keys (`JWT_*`, `APIFY_*`).
 - `backend/app/main.py`: API routes + CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
 - Password hashing: PBKDF2-SHA256 for new users, with legacy bcrypt verify fallback.
 - `backend/sql/001_schema_bootstrap.sql`: full schema bootstrap for `restaurants`, `reviews`, `tickets`, and `users` (idempotent with `IF NOT EXISTS`).
@@ -50,6 +51,9 @@ review-to-ticket_sys/
 - `GET /auth/me` (Bearer token)
 - `POST /restaurants`
 - `POST /reviews` (Bearer token, auto-creates ticket for current user's restaurant)
+- `POST /reviews/sync` (Bearer token) body: `{ "google_maps_url?" , "max_reviews": 5 }`
+  - Uses Apify Google Maps Reviews actor
+  - Pulls newest reviews, inserts new ones, auto-creates tickets
 - `GET /tickets` returns:
   - `id`, `review_id`, `rating`, `review_text`, `urgency`, `status`, `assigned_to`
 - `PATCH /tickets/{ticket_id}/assign` (Bearer token)
@@ -61,6 +65,7 @@ review-to-ticket_sys/
 - Includes login/register flow and token persistence in `localStorage`.
 - Reads API base URL from `NEXT_PUBLIC_API_BASE_URL` (defaults to `http://127.0.0.1:8000`).
 - Table actions:
+  - Sync Reviews -> `/reviews/sync`
   - Assign -> `/tickets/{id}/assign`
   - Mark Resolved -> `/tickets/{id}/status`
 

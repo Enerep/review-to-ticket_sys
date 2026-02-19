@@ -3,7 +3,9 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta
+from typing import Any
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -24,6 +26,8 @@ from app.schemas import (
     ReviewCreate,
     ReviewCreateResponse,
     ReviewOut,
+    ReviewSyncRequest,
+    ReviewSyncResponse,
     TicketAssignUpdate,
     TicketListItem,
     TicketOut,
@@ -68,6 +72,35 @@ def get_sla_deadline(urgency_level: str) -> datetime:
     if urgency_level == "medium":
         return now + timedelta(hours=48)
     return now + timedelta(hours=72)
+
+
+async def create_review_and_ticket(
+    *,
+    db: AsyncSession,
+    restaurant_id: int,
+    rating: int,
+    text: str | None,
+    reviewer: str | None,
+) -> tuple[Review, Ticket]:
+    urgency_level = get_urgency_level(rating)
+    review = Review(
+        restaurant_id=restaurant_id,
+        rating=rating,
+        text=text,
+        reviewer=reviewer,
+        urgency_level=urgency_level,
+    )
+    db.add(review)
+    await db.flush()
+
+    ticket = Ticket(
+        review_id=review.id,
+        status="open",
+        sla_deadline=get_sla_deadline(urgency_level),
+    )
+    db.add(ticket)
+    await db.flush()
+    return review, ticket
 
 
 def hash_password(password: str) -> str:
@@ -204,23 +237,13 @@ async def create_review(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ReviewCreateResponse:
-    urgency_level = get_urgency_level(payload.rating)
-    review = Review(
+    review, ticket = await create_review_and_ticket(
+        db=db,
         restaurant_id=current_user.restaurant_id,
         rating=payload.rating,
         text=payload.text,
         reviewer=payload.reviewer,
-        urgency_level=urgency_level,
     )
-    db.add(review)
-    await db.flush()
-
-    ticket = Ticket(
-        review_id=review.id,
-        status="open",
-        sla_deadline=get_sla_deadline(urgency_level),
-    )
-    db.add(ticket)
     await db.commit()
     await db.refresh(review)
     await db.refresh(ticket)
@@ -277,6 +300,99 @@ async def update_ticket_status(
     await db.commit()
     await db.refresh(ticket)
     return ticket
+
+
+@app.post("/reviews/sync", response_model=ReviewSyncResponse)
+async def sync_reviews(
+    payload: ReviewSyncRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ReviewSyncResponse:
+    if not settings.apify_api_token:
+        raise HTTPException(status_code=500, detail="APIFY_API_TOKEN is not configured")
+
+    restaurant = await db.get(Restaurant, current_user.restaurant_id)
+    if restaurant is None:
+        raise HTTPException(status_code=404, detail="Restaurant not found")
+
+    source_url = payload.google_maps_url or restaurant.google_place_id
+    if not source_url:
+        raise HTTPException(
+            status_code=400,
+            detail="Missing Google Maps URL. Provide google_maps_url or save it in restaurant.google_place_id.",
+        )
+
+    run_input = {
+        "startUrls": [{"url": source_url}],
+        "maxReviews": payload.max_reviews,
+        "reviewsSort": "newest",
+        "language": "en",
+        "reviewsOrigin": "all",
+        "personalData": True,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            run_response = await client.post(
+                f"https://api.apify.com/v2/acts/{settings.apify_actor_id}/runs",
+                params={"token": settings.apify_api_token, "waitForFinish": 120},
+                json=run_input,
+            )
+            run_response.raise_for_status()
+            run_data = run_response.json().get("data", {})
+            dataset_id = run_data.get("defaultDatasetId")
+            if not dataset_id:
+                raise HTTPException(status_code=502, detail="Apify run returned no dataset")
+
+            dataset_response = await client.get(
+                f"https://api.apify.com/v2/datasets/{dataset_id}/items",
+                params={"token": settings.apify_api_token, "clean": "true", "format": "json"},
+            )
+            dataset_response.raise_for_status()
+            raw_items: list[dict[str, Any]] = dataset_response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Apify request failed: {exc}") from exc
+
+    extracted_reviews: list[dict[str, Any]] = []
+    for item in raw_items:
+        if isinstance(item.get("reviews"), list):
+            extracted_reviews.extend(item["reviews"])
+        else:
+            extracted_reviews.append(item)
+
+    inserted = 0
+    skipped = 0
+    for item in extracted_reviews[: payload.max_reviews]:
+        rating = item.get("stars") or item.get("rating")
+        text = item.get("text") or item.get("reviewText")
+        reviewer = item.get("name") or item.get("reviewer")
+        if not isinstance(rating, int) or rating < 1 or rating > 5:
+            skipped += 1
+            continue
+
+        dedupe_result = await db.execute(
+            select(Review.id).where(
+                Review.restaurant_id == current_user.restaurant_id,
+                Review.rating == rating,
+                Review.text == text,
+                Review.reviewer == reviewer,
+            )
+        )
+        if dedupe_result.scalar_one_or_none() is not None:
+            skipped += 1
+            continue
+
+        await create_review_and_ticket(
+            db=db,
+            restaurant_id=current_user.restaurant_id,
+            rating=rating,
+            text=text,
+            reviewer=reviewer,
+        )
+        inserted += 1
+
+    await db.commit()
+    return ReviewSyncResponse(inserted=inserted, skipped=skipped)
 
 
 @app.patch("/tickets/{ticket_id}/assign", response_model=TicketOut)

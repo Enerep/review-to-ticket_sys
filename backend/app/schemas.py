@@ -88,3 +88,13 @@ class CurrentUserOut(BaseModel):
     id: int
     email: str
     restaurant_id: int
+
+
+class ReviewSyncRequest(BaseModel):
+    google_maps_url: str | None = None
+    max_reviews: int = Field(default=5, ge=1, le=20)
+
+
+class ReviewSyncResponse(BaseModel):
+    inserted: int
+    skipped: int

@@ -11,10 +11,13 @@ export default function DashboardPage() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busyTicketId, setBusyTicketId] = useState(null);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
+  const [syncMessage, setSyncMessage] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [restaurantId, setRestaurantId] = useState("");
+  const [syncUrl, setSyncUrl] = useState("");
 
   const sortedTickets = useMemo(
     () => [...tickets].sort((a, b) => b.id - a.id),
@@ -23,6 +26,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const savedToken = window.localStorage.getItem("sl_token");
+    const savedSyncUrl = window.localStorage.getItem("sl_sync_url") || "";
+    setSyncUrl(savedSyncUrl);
     if (!savedToken) return;
     setToken(savedToken);
     bootstrapAuth(savedToken);
@@ -175,6 +180,32 @@ export default function DashboardPage() {
     }
   }
 
+  async function syncReviews() {
+    if (!token) return;
+    setSyncing(true);
+    setError("");
+    setSyncMessage("");
+    try {
+      const payload = { max_reviews: 5 };
+      if (syncUrl.trim()) {
+        payload.google_maps_url = syncUrl.trim();
+        window.localStorage.setItem("sl_sync_url", syncUrl.trim());
+      }
+      const result = await fetchWithAuth("/reviews/sync", token, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setSyncMessage(
+        `Sync complete: inserted ${result.inserted}, skipped ${result.skipped}.`
+      );
+      await loadTickets();
+    } catch (err) {
+      setError(err.message || "Sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   if (!token || !user) {
     return (
       <main className="container">
@@ -237,6 +268,9 @@ export default function DashboardPage() {
           </p>
         </div>
         <div className="actions">
+          <button onClick={syncReviews} disabled={syncing || loading}>
+            {syncing ? "Syncing..." : "Sync Reviews"}
+          </button>
           <button onClick={() => loadTickets()} disabled={loading}>
             {loading ? "Loading..." : "Refresh"}
           </button>
@@ -244,7 +278,17 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      <section className="syncRow">
+        <input
+          type="text"
+          placeholder="Google Maps place URL (optional if saved in DB)"
+          value={syncUrl}
+          onChange={(e) => setSyncUrl(e.target.value)}
+        />
+      </section>
+
       {error && <p className="error">{error}</p>}
+      {syncMessage && <p className="success">{syncMessage}</p>}
 
       <div className="tableWrap">
         <table>
@@ -301,4 +345,3 @@ export default function DashboardPage() {
     </main>
   );
 }
-

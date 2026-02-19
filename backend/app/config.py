@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "dev-change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
+    apify_api_token: str = ""
+    apify_actor_id: str = "Xb8osYTtOjlsgI6k9"
 
     model_config = SettingsConfigDict(
         env_file=".env",

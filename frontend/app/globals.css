@@ -57,11 +57,20 @@ button:disabled {
   margin-bottom: 12px;
 }
 
+.success {
+  color: var(--low);
+  margin-bottom: 12px;
+}
+
 .tableWrap {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: auto;
+}
+
+.syncRow {
+  margin-bottom: 12px;
 }
 
 table {
