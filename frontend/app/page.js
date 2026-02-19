@@ -6,54 +6,150 @@ const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
 
 export default function DashboardPage() {
+  const [token, setToken] = useState("");
+  const [user, setUser] = useState(null);
   const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [busyTicketId, setBusyTicketId] = useState(null);
+  const [error, setError] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [restaurantId, setRestaurantId] = useState("");
 
   const sortedTickets = useMemo(
     () => [...tickets].sort((a, b) => b.id - a.id),
     [tickets]
   );
 
-  async function loadTickets() {
+  useEffect(() => {
+    const savedToken = window.localStorage.getItem("sl_token");
+    if (!savedToken) return;
+    setToken(savedToken);
+    bootstrapAuth(savedToken);
+  }, []);
+
+  async function bootstrapAuth(accessToken) {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/tickets`, {
-        cache: "no-store",
-      });
-      if (!response.ok) {
-        throw new Error(`Failed to fetch tickets (${response.status})`);
-      }
-      const data = await response.json();
-      setTickets(data);
+      const me = await fetchWithAuth("/auth/me", accessToken);
+      setUser(me);
+      await loadTickets(accessToken);
     } catch (err) {
-      setError(err.message || "Failed to fetch tickets");
+      setToken("");
+      setUser(null);
+      setTickets([]);
+      window.localStorage.removeItem("sl_token");
+      setError(err.message || "Session expired. Please login again.");
     } finally {
       setLoading(false);
     }
   }
 
-  useEffect(() => {
-    loadTickets();
-  }, []);
+  async function fetchWithAuth(path, accessToken, options = {}) {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+        ...(options.headers || {}),
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      const details = await safeErrorMessage(response);
+      throw new Error(details);
+    }
+
+    return response.status === 204 ? null : response.json();
+  }
+
+  async function safeErrorMessage(response) {
+    try {
+      const json = await response.json();
+      if (json.detail) return `${json.detail} (${response.status})`;
+    } catch (_err) {}
+    return `Request failed (${response.status})`;
+  }
+
+  async function loadTickets(activeToken = token) {
+    if (!activeToken) return;
+    const data = await fetchWithAuth("/tickets", activeToken);
+    setTickets(data);
+  }
+
+  async function register(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          password,
+          restaurant_id: Number(restaurantId),
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(await safeErrorMessage(response));
+      }
+      const data = await response.json();
+      window.localStorage.setItem("sl_token", data.access_token);
+      setToken(data.access_token);
+      await bootstrapAuth(data.access_token);
+    } catch (err) {
+      setError(err.message || "Registration failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function login(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!response.ok) {
+        throw new Error(await safeErrorMessage(response));
+      }
+      const data = await response.json();
+      window.localStorage.setItem("sl_token", data.access_token);
+      setToken(data.access_token);
+      await bootstrapAuth(data.access_token);
+    } catch (err) {
+      setError(err.message || "Login failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function logout() {
+    window.localStorage.removeItem("sl_token");
+    setToken("");
+    setUser(null);
+    setTickets([]);
+    setError("");
+  }
 
   async function assignTicket(ticketId) {
     const assignee = window.prompt("Assign to (name):");
-    if (!assignee) return;
+    if (!assignee || !token) return;
 
     setBusyTicketId(ticketId);
     setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/tickets/${ticketId}/assign`, {
+      await fetchWithAuth(`/tickets/${ticketId}/assign`, token, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ assigned_to: assignee }),
       });
-      if (!response.ok) {
-        throw new Error(`Failed to assign (${response.status})`);
-      }
       await loadTickets();
     } catch (err) {
       setError(err.message || "Failed to assign ticket");
@@ -63,17 +159,14 @@ export default function DashboardPage() {
   }
 
   async function markResolved(ticketId) {
+    if (!token) return;
     setBusyTicketId(ticketId);
     setError("");
     try {
-      const response = await fetch(`${API_BASE_URL}/tickets/${ticketId}/status`, {
+      await fetchWithAuth(`/tickets/${ticketId}/status`, token, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "resolved" }),
       });
-      if (!response.ok) {
-        throw new Error(`Failed to update status (${response.status})`);
-      }
       await loadTickets();
     } catch (err) {
       setError(err.message || "Failed to update ticket");
@@ -82,13 +175,73 @@ export default function DashboardPage() {
     }
   }
 
+  if (!token || !user) {
+    return (
+      <main className="container">
+        <section className="authCard">
+          <h1>ServiceLoop Login</h1>
+          <p className="muted">Login or create an account for one restaurant.</p>
+          {error && <p className="error">{error}</p>}
+          <form className="authForm" onSubmit={login}>
+            <input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              minLength={8}
+            />
+            <div className="actions">
+              <button type="submit" disabled={loading}>
+                {loading ? "Loading..." : "Login"}
+              </button>
+            </div>
+          </form>
+
+          <hr />
+
+          <form className="authForm" onSubmit={register}>
+            <input
+              type="number"
+              placeholder="Restaurant ID (e.g. 1)"
+              value={restaurantId}
+              onChange={(e) => setRestaurantId(e.target.value)}
+              required
+              min={1}
+            />
+            <div className="actions">
+              <button type="submit" disabled={loading}>
+                {loading ? "Loading..." : "Register + Login"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="container">
       <section className="header">
-        <h1>ServiceLoop Tickets</h1>
-        <button onClick={loadTickets} disabled={loading}>
-          {loading ? "Loading..." : "Refresh"}
-        </button>
+        <div>
+          <h1>ServiceLoop Tickets</h1>
+          <p className="muted">
+            {user.email} | Restaurant #{user.restaurant_id}
+          </p>
+        </div>
+        <div className="actions">
+          <button onClick={() => loadTickets()} disabled={loading}>
+            {loading ? "Loading..." : "Refresh"}
+          </button>
+          <button onClick={logout}>Logout</button>
+        </div>
       </section>
 
       {error && <p className="error">{error}</p>}
@@ -109,7 +262,7 @@ export default function DashboardPage() {
           <tbody>
             {!loading && sortedTickets.length === 0 && (
               <tr>
-                <td colSpan="7">No tickets yet.</td>
+                <td colSpan="7">No tickets yet for your restaurant.</td>
               </tr>
             )}
             {sortedTickets.map((ticket) => (

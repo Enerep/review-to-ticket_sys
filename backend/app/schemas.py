@@ -17,7 +17,6 @@ class RestaurantOut(BaseModel):
 
 
 class ReviewCreate(BaseModel):
-    restaurant_id: int
     rating: int = Field(ge=1, le=5)
     text: str | None = None
     reviewer: str | None = None
@@ -67,3 +66,25 @@ class TicketStatusUpdate(BaseModel):
 
 class TicketAssignUpdate(BaseModel):
     assigned_to: str = Field(min_length=1)
+
+
+class AuthRegisterRequest(BaseModel):
+    email: str
+    password: str = Field(min_length=8)
+    restaurant_id: int
+
+
+class AuthLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AuthTokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class CurrentUserOut(BaseModel):
+    id: int
+    email: str
+    restaurant_id: int

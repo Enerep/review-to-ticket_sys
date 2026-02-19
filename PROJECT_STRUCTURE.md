@@ -7,7 +7,7 @@ Quick context map for future sessions.
 - Product: ServiceLoop (restaurants only)
 - Backend: FastAPI + SQLAlchemy async + Neon Postgres
 - Frontend: Next.js single-page ticket dashboard
-- Auth: not implemented (intentional for Phase 1)
+- Auth: email/password + JWT (restaurant-scoped access)
 
 ## Repository Layout
 
@@ -37,22 +37,28 @@ review-to-ticket_sys/
 
 - `backend/app/config.py`: loads `DATABASE_URL`, converts for asyncpg, strips unsupported query params.
 - `backend/app/main.py`: API routes + CORS for `http://localhost:3000` and `http://127.0.0.1:3000`.
+- Password hashing: PBKDF2-SHA256 for new users, with legacy bcrypt verify fallback.
+- `backend/sql/001_schema_bootstrap.sql`: full schema bootstrap for `restaurants`, `reviews`, `tickets`, and `users` (idempotent with `IF NOT EXISTS`).
 - Urgency logic: `1-2 => critical`, `3 => medium`, `4-5 => low`.
 - SLA defaults: critical `+24h`, medium `+48h`, low `+72h`.
 
 ## API Contract (In Use by UI)
 
 - `GET /health`
+- `POST /auth/register` body: `{ "email", "password", "restaurant_id" }`
+- `POST /auth/login` body: `{ "email", "password" }`
+- `GET /auth/me` (Bearer token)
 - `POST /restaurants`
-- `POST /reviews` (auto-creates ticket)
+- `POST /reviews` (Bearer token, auto-creates ticket for current user's restaurant)
 - `GET /tickets` returns:
   - `id`, `review_id`, `rating`, `review_text`, `urgency`, `status`, `assigned_to`
-- `PATCH /tickets/{ticket_id}/assign` body: `{ "assigned_to": "Name" }`
-- `PATCH /tickets/{ticket_id}/status` body: `{ "status": "resolved|open|..." }`
+- `PATCH /tickets/{ticket_id}/assign` (Bearer token)
+- `PATCH /tickets/{ticket_id}/status` (Bearer token)
 
 ## Frontend Notes
 
 - Dashboard in `frontend/app/page.js`.
+- Includes login/register flow and token persistence in `localStorage`.
 - Reads API base URL from `NEXT_PUBLIC_API_BASE_URL` (defaults to `http://127.0.0.1:8000`).
 - Table actions:
   - Assign -> `/tickets/{id}/assign`
