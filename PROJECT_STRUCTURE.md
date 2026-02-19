@@ -56,6 +56,7 @@ review-to-ticket_sys/
   - Sets urgency (`1-2 critical`, `3 medium`, `4-5 low`)
   - Auto-creates a ticket with SLA deadline
 - `GET /tickets`
+- `PATCH /tickets/{ticket_id}/assign`
 - `PATCH /tickets/{ticket_id}/status`
 
 ## Data Flow (MVP)
@@ -84,4 +85,3 @@ Open Swagger UI: `http://127.0.0.1:8000/docs`
 2. `POST /reviews` with created `restaurant_id`, e.g. rating `1`
 3. `GET /tickets` and verify auto-created ticket
 4. `PATCH /tickets/{id}/status` (e.g. `"in_progress"`)
-

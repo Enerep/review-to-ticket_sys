@@ -46,6 +46,16 @@ class TicketOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class TicketListItem(BaseModel):
+    id: int
+    review_id: int
+    rating: int
+    review_text: str | None = None
+    urgency: str | None = None
+    status: str
+    assigned_to: str | None = None
+
+
 class ReviewCreateResponse(BaseModel):
     review: ReviewOut
     ticket: TicketOut
@@ -54,3 +64,6 @@ class ReviewCreateResponse(BaseModel):
 class TicketStatusUpdate(BaseModel):
     status: str = Field(min_length=1)
 
+
+class TicketAssignUpdate(BaseModel):
+    assigned_to: str = Field(min_length=1)

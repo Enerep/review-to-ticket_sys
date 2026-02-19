@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,6 +10,8 @@ from app.models import Restaurant, Review, Ticket
 from app.schemas import (
     RestaurantCreate,
     RestaurantOut,
+    TicketAssignUpdate,
+    TicketListItem,
     ReviewCreate,
     ReviewCreateResponse,
     ReviewOut,
@@ -17,6 +20,17 @@ from app.schemas import (
 )
 
 app = FastAPI(title="ServiceLoop API", version="0.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 def get_urgency_level(rating: int) -> str:
@@ -91,10 +105,27 @@ async def create_review(
     )
 
 
-@app.get("/tickets", response_model=list[TicketOut])
-async def list_tickets(db: AsyncSession = Depends(get_db)) -> list[TicketOut]:
-    result = await db.execute(select(Ticket).order_by(Ticket.id.desc()))
-    return list(result.scalars().all())
+@app.get("/tickets", response_model=list[TicketListItem])
+async def list_tickets(db: AsyncSession = Depends(get_db)) -> list[TicketListItem]:
+    result = await db.execute(
+        select(Ticket, Review)
+        .join(Review, Review.id == Ticket.review_id)
+        .order_by(Ticket.id.desc())
+    )
+
+    rows = result.all()
+    return [
+        TicketListItem(
+            id=ticket.id,
+            review_id=ticket.review_id,
+            rating=review.rating,
+            review_text=review.text,
+            urgency=review.urgency_level,
+            status=ticket.status,
+            assigned_to=ticket.assigned_to,
+        )
+        for ticket, review in rows
+    ]
 
 
 @app.patch("/tickets/{ticket_id}/status", response_model=TicketOut)
@@ -108,6 +139,22 @@ async def update_ticket_status(
         raise HTTPException(status_code=404, detail="Ticket not found")
 
     ticket.status = payload.status
+    await db.commit()
+    await db.refresh(ticket)
+    return ticket
+
+
+@app.patch("/tickets/{ticket_id}/assign", response_model=TicketOut)
+async def assign_ticket(
+    ticket_id: int,
+    payload: TicketAssignUpdate,
+    db: AsyncSession = Depends(get_db),
+) -> TicketOut:
+    ticket = await db.get(Ticket, ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    ticket.assigned_to = payload.assigned_to
     await db.commit()
     await db.refresh(ticket)
     return ticket
