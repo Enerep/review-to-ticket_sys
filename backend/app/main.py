@@ -41,10 +41,7 @@ app = FastAPI(title="ServiceLoop API", version="0.1.0")
 security = HTTPBearer()
 request_windows: dict[str, deque[float]] = defaultdict(deque)
 sync_last_requests: dict[str, float] = {}
-allowed_origins = {
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-}
+allowed_origins = set(settings.cors_origins_list)
 
 try:
     from passlib.context import CryptContext
@@ -55,10 +52,7 @@ except Exception:  # pragma: no cover - optional legacy support
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

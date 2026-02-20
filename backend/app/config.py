@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24
     apify_api_token: str = ""
     apify_actor_id: str = "Xb8osYTtOjlsgI6k9"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     rate_limit_max_requests: int = 120
     rate_limit_window_seconds: int = 60
     sync_reviews_cooldown_seconds: int = 20
@@ -40,6 +41,10 @@ class Settings(BaseSettings):
 
         query = urlencode(params)
         return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment))
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
 settings = Settings()
