@@ -46,13 +46,13 @@ Backend:
 	-	FastAPI or Flask
 
 Database:
-	-	Postgres (Using Neon)
-
-AI:
-	-	Sentiment + draft responses (Phase 2)
+	-	Neon
 
 Hosting:
-	-	Vercel + Railway / Render
+	-	Railway
+
+Google API Request:
+	-	Apify
 
 ## Core MVP (Phase 1)
 
